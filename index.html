@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111">
+<title>Chapter Stash</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
+<style>
+  :root { color-scheme: dark; font-family: system-ui, sans-serif; }
+  body { margin: 0; background: #111; color: #eee; padding: 12px 12px 40px; }
+  header { display: flex; gap: 8px; margin-bottom: 12px; }
+  input[type=search], input[type=url] { flex: 1; padding: 10px 12px; border-radius: 10px; border: 1px solid #333; background: #1b1b1b; color: inherit; font-size: 16px; }
+  button, label.btn { padding: 10px 12px; border-radius: 10px; border: 1px solid #333; background: #222; color: inherit; font-size: 14px; cursor: pointer; }
+  #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+  .card { position: relative; text-decoration: none; color: inherit; }
+  .cover { aspect-ratio: 2/3; border-radius: 8px; background: #2a2a2a center/cover; display: grid; place-items: center; font-size: 28px; font-weight: 700; color: #555; }
+  .ch { position: absolute; top: 6px; left: 6px; background: #000c; padding: 2px 6px; border-radius: 6px; font-size: 12px; font-weight: 700; }
+  .edit { position: absolute; top: 4px; right: 4px; padding: 2px 7px; font-size: 13px; background: #000c; border: 0; }
+  .name { font-size: 13px; margin-top: 4px; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .meta { font-size: 11px; color: #888; }
+  #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #2e7d32; padding: 12px 18px; border-radius: 12px; font-weight: 600; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  #toast.on { opacity: 1; }
+  footer { display: flex; gap: 8px; margin-top: 24px; flex-wrap: wrap; }
+  .empty { color: #888; text-align: center; margin-top: 40px; line-height: 1.6; }
+</style>
+</head>
+<body>
+<header><input type="search" id="q" placeholder="Search your stash" aria-label="Search"></header>
+<main id="grid"></main>
+<footer>
+  <form id="add" style="display:flex;gap:8px;flex:1 1 100%">
+    <input type="url" id="link" placeholder="Or paste a chapter link" aria-label="Chapter link">
+    <button>Save</button>
+  </form>
+  <button id="export">Export backup</button>
+  <label class="btn">Import backup<input type="file" id="import" accept=".json" hidden></label>
+</footer>
+<div id="toast" role="status"></div>
+
+<script src="parse.js"></script>
+<script>
+const KEY = 'chapter-stash';
+let items = JSON.parse(localStorage.getItem(KEY) || '[]');
+const store = () => localStorage.setItem(KEY, JSON.stringify(items));
+const keyOf = name => name.toLowerCase().replace(/[^a-z0-9]/g, '');
+const $ = id => document.getElementById(id);
+
+function toast(msg) {
+  $('toast').textContent = msg; $('toast').classList.add('on');
+  setTimeout(() => $('toast').classList.remove('on'), 2500);
+}
+
+function ago(t) {
+  const d = (Date.now() - t) / 864e5;
+  return d < 1 ? 'today' : d < 30 ? `${d | 0}d ago` : d < 365 ? `${d / 30 | 0}mo ago` : `${d / 365 | 0}y ago`;
+}
+
+async function fetchCover(it) {
+  // AniList's MANGA type covers manhwa and manhua too, and it allows browser requests.
+  try {
+    const r = await fetch('https://graphql.anilist.co', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query: 'query($s:String){Media(search:$s,type:MANGA){coverImage{large}}}', variables: { s: it.name } }),
+    });
+    const j = await r.json();
+    if (!r.ok && r.status !== 404) return; // rate limit or outage: leave null so the next open retries
+    it.cover = j.data?.Media?.coverImage?.large || ''; // '' = AniList has no match, stop asking
+  } catch { return; } // offline, or the app was closed mid-request: retry next open
+  store(); render();
+}
+
+function save({ name, chapter, url }) {
+  if (!name) return toast('Could not read the series name');
+  const k = keyOf(name);
+  let it = items.find(i => i.key === k);
+  if (!it) items.push(it = { key: k, name, cover: null });
+  Object.assign(it, { chapter: chapter || it.chapter || '?', url: url || it.url, at: Date.now() });
+  store(); render();
+  toast(`Saved ${name} · Ch ${it.chapter}`); // its cover is fetched by the retry at startup
+}
+
+function render() {
+  const q = keyOf($('q').value);
+  const list = items.filter(i => i.key.includes(q)).sort((a, b) => b.at - a.at);
+  $('grid').innerHTML = '';
+  if (!items.length) $('grid').innerHTML = '<p class="empty" style="grid-column:1/-1">Nothing saved yet.<br>On a chapter page, tap Share → Chapter Stash.</p>';
+  for (const it of list) {
+    const a = document.createElement('a');
+    a.className = 'card'; a.href = it.url || '#'; a.target = '_blank'; a.rel = 'noopener';
+    let host = ''; try { host = new URL(it.url).hostname.replace(/^www\./, ''); } catch {}
+    a.innerHTML = `<div class="cover"></div><span class="ch"></span><button class="edit" aria-label="Edit">✎</button><div class="name"></div><div class="meta"></div>`;
+    const cover = a.querySelector('.cover');
+    if (it.cover) cover.style.backgroundImage = `url("${it.cover}")`; else cover.textContent = it.name[0];
+    a.querySelector('.ch').textContent = 'Ch ' + it.chapter;
+    a.querySelector('.name').textContent = it.name;
+    a.querySelector('.meta').textContent = `${ago(it.at)} · ${host}`;
+    a.querySelector('.edit').onclick = e => { e.preventDefault(); edit(it); };
+    $('grid').append(a);
+  }
+}
+
+function edit(it) {
+  const name = prompt('Series name (clear it to delete)', it.name);
+  if (name === null) return;
+  if (!name.trim()) {
+    if (confirm(`Delete ${it.name}?`)) items = items.filter(i => i !== it);
+  } else {
+    const ch = prompt('Chapter', it.chapter);
+    if (ch !== null) it.chapter = ch.trim() || it.chapter;
+    if (name.trim() !== it.name) { it.name = name.trim(); it.key = keyOf(it.name); it.cover = null; fetchCover(it); }
+  }
+  store(); render();
+}
+
+$('q').oninput = render;
+$('add').onsubmit = e => { e.preventDefault(); save(parseShare('', '', $('link').value.trim())); $('link').value = ''; };
+$('export').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(items, null, 1)], { type: 'application/json' }));
+  a.download = `chapter-stash-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+};
+$('import').onchange = async e => {
+  try {
+    const got = JSON.parse(await e.target.files[0].text());
+    if (!Array.isArray(got)) throw 0;
+    for (const g of got) if (g.key && g.name) { // merge: the newer save of a series wins
+      const i = items.findIndex(x => x.key === g.key);
+      if (i < 0) items.push(g); else if (g.at > items[i].at) items[i] = g;
+    }
+    store(); render(); toast(`Imported ${got.length}`);
+  } catch { toast('That file is not a Chapter Stash backup'); }
+};
+
+// Arrived from the share sheet (Android share target, or an iOS Shortcut opening ?url=…)
+const p = new URLSearchParams(location.search);
+if (p.has('url') || p.has('text') || p.has('title')) {
+  save(parseShare(p.get('title') || '', p.get('text') || '', p.get('url') || ''));
+  history.replaceState(null, '', location.pathname);
+}
+render();
+items.filter(i => i.cover == null).forEach(fetchCover);
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
