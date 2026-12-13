@@ -24,6 +24,11 @@
   #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #2e7d32; padding: 12px 18px; border-radius: 12px; font-weight: 600; opacity: 0; transition: opacity .3s; pointer-events: none; }
   #toast.on { opacity: 1; }
   footer { display: flex; gap: 8px; margin-top: 24px; flex-wrap: wrap; }
+  details { flex: 1 1 100%; color: #bbb; font-size: 14px; line-height: 1.5; }
+  summary { cursor: pointer; color: #eee; padding: 6px 0; }
+  details code { background: #222; padding: 2px 6px; border-radius: 6px; word-break: break-all; }
+  .copyrow { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
+  .copyrow button { padding: 6px 10px; }
   .empty { color: #888; text-align: center; margin-top: 40px; line-height: 1.6; }
 </style>
 </head>
@@ -37,6 +42,18 @@
   </form>
   <button id="export">Export backup</button>
   <label class="btn">Import backup<input type="file" id="import" accept=".json" hidden></label>
+  <details id="ios">
+    <summary>On an iPhone? Set up one-tap sharing</summary>
+    <ol>
+      <li>Open the <b>Shortcuts</b> app, tap <b>+</b>, and name the shortcut <b>Chapter Stash</b>.</li>
+      <li>Tap <b>ⓘ</b> at the bottom and turn on <b>Show in Share Sheet</b>.</li>
+      <li>Add the action <b>Open URLs</b>. Tap its URL field and paste this:
+        <span class="copyrow"><code id="base">https://mathblender17.github.io/chapter-stash/#</code><button type="button" id="copy">Copy</button></span>
+        Then, right after the <code>#</code>, insert the <b>Shortcut Input</b> variable.</li>
+      <li>Done. On any chapter page in Safari, tap <b>Share → Chapter Stash</b>.</li>
+    </ol>
+    <p>Keep this page as a Safari bookmark rather than adding it to the Home Screen. On iPhone, a Home Screen app keeps a separate list from Safari, and the Shortcut saves into Safari.</p>
+  </details>
 </footer>
 <div id="toast" role="status"></div>
 
@@ -116,6 +133,8 @@ function edit(it) {
 }
 
 $('q').oninput = render;
+$('copy').onclick = () => navigator.clipboard.writeText($('base').textContent).then(() => toast('Copied'), () => toast('Long-press the link to copy it'));
+if (/iPhone|iPad/.test(navigator.userAgent)) $('ios').open = !items.length; // first visit on an iPhone: show the setup
 $('add').onsubmit = e => { e.preventDefault(); save(parseShare('', '', $('link').value.trim())); $('link').value = ''; };
 $('export').onclick = () => {
   const a = document.createElement('a');
@@ -134,12 +153,18 @@ $('import').onchange = async e => {
   } catch { toast('That file is not a Chapter Stash backup'); }
 };
 
-// Arrived from the share sheet (Android share target, or an iOS Shortcut opening ?url=…)
-const p = new URLSearchParams(location.search);
-if (p.has('url') || p.has('text') || p.has('title')) {
-  save(parseShare(p.get('title') || '', p.get('text') || '', p.get('url') || ''));
+// Arrived from the share sheet: Android's share target sends ?title=&text=&url=,
+// the iPhone Shortcut opens #<chapter link> (a fragment needs no URL-encoding step in Shortcuts).
+function fromShare() {
+  const p = new URLSearchParams(location.search);
+  const hash = decodeURIComponent(location.hash.slice(1)).trim();
+  if (p.has('url') || p.has('text') || p.has('title')) save(parseShare(p.get('title') || '', p.get('text') || '', p.get('url') || ''));
+  else if (/^https?:\/\//.test(hash)) { const [link, ...title] = hash.split(/\s+/); save(parseShare(title.join(' '), '', link)); }
+  else return;
   history.replaceState(null, '', location.pathname);
 }
+fromShare();
+addEventListener('hashchange', fromShare); // Safari may reuse the open tab and only change the #
 render();
 items.filter(i => i.cover == null).forEach(fetchCover);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');

@@ -17,7 +17,8 @@ function parseShare(title = '', text = '', url = '') {
 
   let path = [];
   try { path = new URL(link).pathname.split('/').filter(Boolean); } catch {}
-  const i = path.findIndex(p => CH.test(p));
+  // ".../chapter-45" or ".../chapter/45" (Asura-style: the word and the number are separate segments)
+  const i = path.findIndex((p, k) => CH.test(p) || (/^(chapter|chap|ch|episode|ep)$/i.test(p) && /^\d/.test(path[k + 1] || '')));
   if (!chapter) {
     const seg = path.join('/').match(CH) || link.match(/(\d+(?:\.\d+)?)\D*$/);
     if (seg) chapter = seg[1];
@@ -25,7 +26,7 @@ function parseShare(title = '', text = '', url = '') {
   }
   if (!name.trim() && path.length) {
     // "martial-peak-ch-3500" -> its prefix; ".../nano-machine/chapter-212" -> the segment before; else last segment
-    const own = i >= 0 ? path[i].slice(0, path[i].match(CH).index).replace(/[-_]+$/, '') : '';
+    const own = i >= 0 ? path[i].slice(0, (path[i].match(CH) || { index: 0 }).index).replace(/[-_]+$/, '') : '';
     const slug = own || (i > 0 ? path[i - 1] : path.filter(p => !/^\d+$/.test(p)).slice(-1)[0] || '');
     name = slug.replace(/-(?=[a-z]*\d)[a-z0-9]{6,}$/i, '').replace(/[-_]+/g, ' ')
       .replace(/\b\w/g, c => c.toUpperCase());

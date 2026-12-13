@@ -41,14 +41,16 @@ Chapter Stash fixes that with one tap. On the chapter you're reading, tap **Shar
 
 ### iPhone (Safari)
 
-iOS doesn't let web apps join the Share menu, so a Shortcut does the job instead:
+iOS doesn't let web apps join the Share menu, so a one-action Shortcut does it instead. It takes about a minute. The same steps are inside the app under *On an iPhone?*.
 
-1. In Safari, open the app link, tap **Share → Add to Home Screen**.
-2. Open the **Shortcuts** app → **+** → name it **Stash**.
-3. Tap the **ⓘ** (details) button and turn on **Show in Share Sheet**. Set it to receive **URLs** and **Safari web pages**.
-4. Add the action **URL Encode** on **Shortcut Input**. Then add **Open URLs** and set it to
-   `https://mathblender17.github.io/chapter-stash/?url=` followed by the **URL Encoded Text** variable.
-5. Now **Share → Stash** on any chapter page saves it.
+1. Open the **Shortcuts** app, tap **+**, and name the shortcut **Chapter Stash**.
+2. Tap **ⓘ** and turn on **Show in Share Sheet**.
+3. Add the action **Open URLs** and paste this into its URL field:
+   `https://mathblender17.github.io/chapter-stash/#`
+   Then, right after the `#`, insert the **Shortcut Input** variable.
+4. On any chapter page in Safari, tap **Share → Chapter Stash**.
+
+> **Keep the app as a Safari bookmark, not a Home Screen app.** On iPhone, a Home Screen web app keeps its own separate storage, and the Shortcut always opens Safari, so your list lives in Safari.
 
 ### Desktop
 
