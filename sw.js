@@ -1,6 +1,6 @@
 // Bump VERSION on every release: files are served cache-first, so phones only update when it changes.
-const VERSION = 'stash-v1';
-const FILES = ['./', 'index.html', 'parse.js', 'manifest.webmanifest', 'icon.svg'];
+const VERSION = 'stash-v2';
+const FILES = ['./', 'index.html', 'parse.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
