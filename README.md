@@ -106,3 +106,7 @@ Run it locally with any static server, for example `npx http-server .`, then try
 **When you change anything, bump `VERSION` in `sw.js`.** Files are served cache-first, so installed phones only pick up a new version when that changes.
 
 GitHub Pages serves the repo from `main`, root folder.
+
+## License
+
+[MIT](LICENSE). Use it, change it, build on it; just keep the copyright notice.
